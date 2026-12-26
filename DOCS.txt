@@ -1,0 +1,334 @@
+================================================================================
+                    مستندات کامل کتابخانه splusx (نسخه 0.6.0)
+             کتابخانه مدرن، ناهمگام (Async) و تایپ‌سیف برای API سروش‌پلاس
+================================================================================
+
+پایتون مورد نیاز: Python >= 3.12 (تست‌شده روی Python 3.12 تا 3.14)
+وابستگی‌ها: aiohttp >= 3.10, pydantic >= 2.10
+آدرس API رسمی سروش‌پلاس: https://api.splus.ir/bot<token>/METHOD_NAME
+مستندات رسمی سروش‌پلاس: https://soroushplus.com/p/documents
+کانال رسمی کتابخانه splusx: https://splus.ir/splusx_lib
+
+--------------------------------------------------------------------------------
+1. نصب و راه‌اندازی سریع
+--------------------------------------------------------------------------------
+نصب در حالت توسعه (editable):
+    pip install -e "مسیر_پوشه_splusx"
+
+شروع سریع:
+    import asyncio
+    from splusx import SPlusBot, Dispatcher, Command, Message, setup_logging
+
+    dp = Dispatcher()
+
+    @dp.message(Command("start"))
+    async def on_start(message: Message, bot: SPlusBot) -> None:
+        await bot.reply(message, "سلام! بات آماده است.")
+
+    async def main() -> None:
+        setup_logging("INFO")
+        async with SPlusBot("BOT_TOKEN") as bot:
+            await dp.start_polling(bot, drop_pending_updates=True)
+
+    asyncio.run(main())
+
+--------------------------------------------------------------------------------
+2. تنظیمات کلاینت و نشست (SPlusConfig & SPlusBot)
+--------------------------------------------------------------------------------
+SPlusConfig(
+    api_base_url: str = "https://api.splus.ir",
+    timeout: float = 30.0,               # تایم‌اوت کل هر درخواست (ثانیه)
+    connect_timeout: float = 10.0,       # تایم‌اوت اتصال اولیه (ثانیه)
+    max_retries: int = 3,                # تعداد تلاش مجدد در خطای شبکه یا 5xx
+    retry_backoff: float = 0.5,          # تاخیر پایه backoff نمایی (0.5, 1.0, 2.0...)
+    auto_retry_rate_limit: bool = True,  # صبر و تلاش مجدد خودکار در خطای 429
+    max_rate_limit_wait: float = 60.0,   # حداکثر زمان صبر برای retry_after
+    max_connections: int = 100,          # ظرفیت Connection Pool (Keep-Alive)
+    dns_cache_ttl: int = 300,            # مدت کش DNS (ثانیه)
+    proxy: str | None = None,            # پروکسی اختیاری (http://, https://, socks5://)
+    user_agent: str = "splusx/0.6.0",  # هدر User-Agent
+    slow_request_threshold_ms: float = 2500.0,  # آستانه هشدار اینترنت ضعیف (میلی‌ثانیه)
+)
+
+SPlusBot(
+    token: str,
+    *,
+    config: SPlusConfig | None = None,
+    session: BaseSession | None = None,
+    default_parse_mode: ParseMode | str | None = None,  # HTML | Markdown | MarkdownV2
+    rate_limiter: RateLimiter | None = None,            # کنترل نرخ ارسال (Token Bucket)
+    file_cache: BaseFileCache | None = None,            # کش خودکار file_id برای جلوگیری از آپلود تکراری
+    debug: bool | None = None,                          # خاموش/روشن کردن لاگ‌های جزئی DEBUG (پیش‌فرض خاموش)
+    log_updates: bool | None = None,                    # خاموش/روشن کردن لاگ هر پیام/آپدیت (پیش‌فرض خاموش)
+)
+
+ویژگی‌ها و متدهای پایه SPlusBot:
+- bot.bot_id -> int | None
+- await bot(method_obj) -> T           # اجرای مستقیم هر شیء BaseMethod (شامل متدهای experimental)
+- bot.set_debug(enabled: bool) -> None       # فعال یا غیرفعال کردن لاگ‌های DEBUG در حین اجرا
+- bot.set_update_logs(enabled: bool) -> None # فعال یا غیرفعال کردن لاگ دریافت هر پیام/آپدیت (پیش‌فرض خاموش)
+- await bot.close() -> None            # بستن نشست HTTP (با async with خودکار بسته می‌شود)
+
+--------------------------------------------------------------------------------
+3. تمام متدهای SPlusBot (پوشش کامل ۲۸ متد فعال API + متدهای کمکی)
+--------------------------------------------------------------------------------
+
+[الف] هویت، چرخه حیات و دستورات بات:
+1. await bot.get_me() -> User
+   دریافت مشخصات بات (id, first_name, username, is_bot).
+
+2. await bot.log_out() -> bool
+   خروج از سرور کلود سروش‌پلاس پیش از جابه‌جایی به سرور محلی.
+
+3. await bot.close_bot() -> bool
+   بستن نمونه بات پیش از انتقال بین سرورها.
+
+4. await bot.set_my_commands(commands: list[BotCommand], *, scope=None, language_code=None) -> bool
+   تنظیم لیست دستورات منوی بات.
+   مثال: [BotCommand(command="start", description="شروع بات")]
+
+5. await bot.get_my_commands(*, scope=None, language_code=None) -> list[BotCommand]
+   دریافت لیست دستورات ثبت‌شده بات.
+
+6. await bot.delete_my_commands(*, scope=None, language_code=None) -> bool
+   حذف لیست دستورات بات.
+
+[ب] دریافت آپدیت‌ها و وبهوک:
+7. await bot.get_updates(*, offset=None, limit=None, timeout=None, allowed_updates=None) -> list[Update]
+   دریافت دستی لیست آپدیت‌ها (Long Polling).
+
+8. async for update in bot.poll(*, timeout=30, limit=100, allowed_updates=None, initial_offset=None, error_sleep=2.0):
+   حلقه هوشمند Polling با مدیریت خودکار offset. روی خطای 401/Config فوراً متوقف می‌شود
+   و روی 429 دقیقاً به اندازه retry_after صبر می‌کند.
+
+9. await bot.set_webhook(url: str, *, certificate=None, ip_address=None, max_connections=None, allowed_updates=None, drop_pending_updates=None) -> bool
+   ثبت آدرس وبهوک HTTPS. (پیشنهاد مستندات سروش: قراردادن توکن یا رمز در مسیر URL).
+
+10. await bot.delete_webhook(*, drop_pending_updates=None) -> bool
+    حذف وبهوک فعال (و در صورت True بودن drop_pending_updates پاک کردن صف آپدیت‌ها).
+
+11. await bot.get_webhook_info() -> WebhookInfo
+    دریافت وضعیت وبهوک فعلی (url, pending_update_count, last_error_message, ...).
+
+[ج] ارسال، فوروارد، کپی، ویرایش و حذف پیام:
+12. await bot.send_message(
+        chat_id: ChatId, text: str, *,
+        parse_mode=None, entities=None, disable_web_page_preview=None,
+        reply_to_message_id=None, allow_sending_without_reply=None, reply_markup=None
+    ) -> Message
+
+13. await bot.reply(
+        message: Message, text: str, *,
+        parse_mode=None, disable_web_page_preview=None,
+        allow_sending_without_reply=True, reply_markup=None
+    ) -> Message
+    متد کمکی برای ریپلای سریع روی یک Message.
+
+14. await bot.forward_message(chat_id: ChatId, from_chat_id: ChatId, message_id: int) -> Message
+    فوروارد پیام از یک چت به چت دیگر.
+
+15. await bot.copy_message(
+        chat_id: ChatId, from_chat_id: ChatId, message_id: int, *,
+        caption=None, parse_mode=None, caption_entities=None, reply_markup=None
+    ) -> MessageId
+    کپی پیام بدون تگ فوروارد (خروجی MessageId شامل message_id).
+
+16. await bot.edit_message_text(
+        chat_id: ChatId, message_id: int, text: str, *,
+        parse_mode=None, entities=None, disable_web_page_preview=None, reply_markup=None
+    ) -> Message | bool
+
+17. await bot.edit_message_caption(
+        chat_id: ChatId, message_id: int, caption=None, *,
+        parse_mode=None, caption_entities=None, reply_markup=None
+    ) -> Message | bool
+
+18. await bot.edit_message_media(
+        chat_id: ChatId, message_id: int, media: InputMedia, *, reply_markup=None
+    ) -> Message | bool
+
+19. await bot.edit_message_reply_markup(
+        chat_id: ChatId, message_id: int, reply_markup=None
+    ) -> Message | bool
+
+20. await bot.delete_message(chat_id: ChatId, message_id: int) -> bool
+
+[د] پاسخ به دکمه شیشه‌ای (CallbackQuery):
+21. await bot.answer_callback_query(
+        callback_query_id: str, *, text=None, show_alert=None, url=None, cache_time=None
+    ) -> bool
+
+22. await bot.answer_callback(
+        callback: CallbackQuery, text=None, *, show_alert=None, url=None, cache_time=None
+    ) -> bool
+    نسخه کوتاه و راحت‌تر که مستقیم شیء CallbackQuery می‌گیرد.
+
+[هـ] ارسال رسانه، موقعیت، مخاطب و استیکر:
+توجه: ورودی MediaInput در همه متدهای رسانه می‌تواند یکی از این ۴ حالت باشد:
+- file_id (رشته)
+- URL مستقیم (رشته http/https)
+- مسیر فایل روی دیسک (Path)
+- بایت خام (bytes) یا شیء InputFile(source=..., filename="...", content_type="...")
+اگر file_cache (مثل MemoryFileCache) به بات داده باشید، فایل‌های باینری تکراری با SHA-256
+شناسایی شده و از بار دوم بدون آپلود مجدد با file_id کش‌شده فرستاده می‌شوند.
+
+23. await bot.send_photo(chat_id, photo, *, caption=None, parse_mode=None, caption_entities=None, reply_markup=None) -> Message
+24. await bot.send_document(chat_id, document, *, thumb=None, caption=None, parse_mode=None, caption_entities=None, disable_content_type_detection=None, reply_markup=None) -> Message
+25. await bot.send_video(chat_id, video, *, duration=None, width=None, height=None, thumb=None, caption=None, parse_mode=None, caption_entities=None, supports_streaming=None, reply_markup=None) -> Message
+26. await bot.send_audio(chat_id, audio, *, caption=None, parse_mode=None, caption_entities=None, duration=None, performer=None, title=None, thumb=None, reply_markup=None) -> Message
+27. await bot.send_animation(chat_id, animation, *, duration=None, width=None, height=None, thumb=None, caption=None, parse_mode=None, caption_entities=None, reply_markup=None) -> Message
+28. await bot.send_voice(chat_id, voice, *, caption=None, parse_mode=None, caption_entities=None, duration=None, reply_markup=None) -> Message
+29. await bot.send_video_note(chat_id, video_note, *, duration=None, length=None, thumb=None, reply_markup=None) -> Message
+30. await bot.send_media_group(chat_id, media: list[InputMedia]) -> list[Message]
+    پشتیبانی خودکار از attach:// برای آپلود همزمان چند فایل باینری در یک آلبوم.
+    انواع InputMedia: InputMediaPhoto, InputMediaVideo, InputMediaAudio, InputMediaDocument, InputMediaAnimation
+31. await bot.send_location(chat_id, latitude: float, longitude: float, *, horizontal_accuracy=None, reply_markup=None) -> Message
+32. await bot.send_contact(chat_id, phone_number: str, first_name: str, *, last_name=None, vcard=None, reply_markup=None) -> Message
+33. await bot.send_sticker(chat_id, sticker, *, reply_markup=None) -> Message
+
+[و] دریافت و دانلود فایل (حداکثر 20MB طبق مستندات سروش‌پلاس):
+34. await bot.get_file(file_id: str) -> File
+35. await bot.download_file(file_path: str, destination: str | Path | None = None) -> bytes | Path
+36. await bot.download(file_id: str, destination: str | Path | None = None) -> bytes | Path
+    متد کمکی یک‌مرحله‌ای: خودش get_file می‌زند و فایل را به صورت bytes برمی‌گرداند یا در destination ذخیره می‌کند.
+
+--------------------------------------------------------------------------------
+4. متدهای آزمایشی / به‌زودی (splusx.methods.experimental)
+--------------------------------------------------------------------------------
+مواردی که در مستندات سروش‌پلاس با برچسب (به‌زودی) آمده‌اند در ماژول جداگانه قرار دارند
+تا به محض فعال شدن در سرور، بدون تغییر در هسته کتابخانه قابل استفاده باشند:
+
+    from splusx.methods.experimental import (
+        ChatAction, SendChatAction, GetUserProfilePhotos,
+        PinChatMessage, UnpinChatMessage, GetChat, GetStickerSet, ForceReply
+    )
+    await bot(SendChatAction(chat_id=chat_id, action=ChatAction.TYPING))
+
+--------------------------------------------------------------------------------
+5. کیبوردسازها (InlineKeyboardBuilder & ReplyKeyboardBuilder)
+--------------------------------------------------------------------------------
+[دکمه شیشه‌ای]
+    kb = (
+        InlineKeyboardBuilder()
+        .button("دکمه ۱", callback_data="btn_1")
+        .button("سایت", url="https://soroushplus.com")
+        .adjust(2)
+        .as_markup()
+    )
+
+[کیبورد متنی پایین صفحه]
+    kb = (
+        ReplyKeyboardBuilder()
+        .button("ارسال شماره", request_contact=True)
+        .button("ارسال لوکیشن", request_location=True)
+        .adjust(2)
+        .as_markup(resize_keyboard=True, one_time_keyboard=True)
+    )
+    # حذف کیبورد:
+    reply_markup=ReplyKeyboardRemove()
+
+--------------------------------------------------------------------------------
+6. فریم‌ورک روتینگ، فیلترها، FSM و میان‌افزار (Runtime)
+--------------------------------------------------------------------------------
+[Dispatcher و Router]
+- dp = Dispatcher(storage=MemoryStorage() | SQLiteStorage("fsm.db"))
+- sub = Router(name="admin")
+- dp.include_router(sub)
+- دکوریتورها:
+  * @dp.message(*filters)
+  * @dp.edited_message(*filters)
+  * @dp.callback(*filters)  و معادل آن: @dp.callback_query(*filters)
+  * @dp.error()
+- اجرای Polling:
+  await dp.start_polling(bot, timeout=30, limit=100, drop_pending_updates=False, concurrency=16, handle_signals=True)
+- تزریق وابستگی خودکار (DI): هندلرها می‌توانند هر کدام از پارامترهای زیر را در امضای تابع بگیرند:
+  bot, update, dispatcher, state (FSMContext), regex_match, callback_match
+
+[فیلترهای آماده (قابل ترکیب با & و | و ~)]
+- Command("start", "help")
+- Text("سلام") / Text(startswith="!", contains="تست", ignore_case=True)
+- Regex(r"^order_(\d+)$")
+- CallbackData("ping") / CallbackData("item:", prefix=True) / CallbackData(regex=r"^id:(\d+)$")
+- ChatTypeFilter(ChatType.PRIVATE)
+- HasMedia("photo", "document")  # یا بدون آرگومان برای هر نوع رسانه
+- StateFilter(MyForm.name) / StateFilter("*") / StateFilter(None)
+- CustomFilter(lambda msg: msg.from_user and msg.from_user.id == 12345)
+
+[ماشین وضعیت (FSM)]
+    class OrderForm(StatesGroup):
+        name = State()
+        phone = State()
+
+    # داخل هندلر با پارامتر state: FSMContext:
+    await state.set_state(OrderForm.name)
+    await state.update_data(name=message.text)
+    data = await state.get_data()
+    current = await state.get_state()
+    await state.clear()
+
+[ذخیره‌سازی پایدار SQLiteStorage]
+    dp = Dispatcher(storage=SQLiteStorage("bot_state.db"))
+
+[میان‌افزارها (Middleware)]
+- dp.middleware(LoggingMiddleware())
+- یا ساخت Middleware اختصاصی با ارث‌بری از BaseMiddleware و پیاده‌سازی __call__(self, handler, event, data).
+
+[وبهوک (WebhookServer & handle_webhook_payload)]
+- برای استفاده مستقل با aiohttp:
+  server = WebhookServer(bot, dp, path="/webhook/SECRET_PATH", host="0.0.0.0", port=8080)
+  await server.start()
+- برای اتصال به FastAPI / Starlette:
+  response_dict = await handle_webhook_payload(bot, dp, payload_dict)
+
+--------------------------------------------------------------------------------
+7. کنترل نرخ، کش فایل و ابزارهای متن (Utils)
+--------------------------------------------------------------------------------
+- RateLimiter(rate=25.0, per=1.0, burst=None, per_chat_interval=0.05)
+  محدودکننده غیرمسدودکننده با پاکسازی خودکار حافظه برای بات‌های پرترافیک.
+- MemoryFileCache(max_entries=1000)
+  کش حافظه‌ای file_id بر اساس SHA-256 محتوای فایل.
+- escape_html(text: str) -> str
+- escape_markdown_v2(text: str) -> str
+- split_text(text: str, max_length: int = 4096) -> list[str]
+  شکستن هوشمند متن‌های بلند روی مرز پاراگراف/خط/فاصله.
+
+--------------------------------------------------------------------------------
+8. لاگینگ امن و سلسله‌مراتب خطاها (Logging & Exceptions)
+--------------------------------------------------------------------------------
+[لاگینگ هوشمند و تشخیص خطا]
+    setup_logging(level="INFO", debug=False, json_format=False, color=True)
+    set_debug(True)  # یا bot.set_debug(True) / bot.set_debug(False)
+- دیباگ به‌صورت پیش‌فرض خاموش است و با شروع start_polling فقط خط تمیز Bot started -> @username چاپ می‌شود.
+- تفکیک هوشمند خروجی: INFO/DEBUG روی stdout (آبی/عادی در IDLE) و WARN/ERROR روی stderr (قرمز در IDLE).
+- فرمت خروجی: HH:MM:SS | LEVEL | comp | message  (مثلاً: 14:03:37 | INFO  | poll | Polling active)
+- تشخیص خودکار خطاها با برچسب استاندارد بدون چاپ استک‌تریس‌های شلوغ تکراری:
+  * [DNS_FAILED]           : اینترنت قطع است یا خطای DNS (بررسی اینترنت یا VPN)
+  * [TIMEOUT]              : اینترنت ضعیف است یا سرور پاسخ نداد
+  * [SLOW_NETWORK]         : هشدار پاسخ کند روی درخواست‌های بالای slow_request_threshold_ms (پیش‌فرض 2500ms)
+  * [CONNECTION_LOST]      : قطع ارتباط یا ناپایداری اینترنت (به همراه لاگ خودکار هنگام وصل شدن مجدد)
+  * [SSL_OR_PROXY]         : خطای SSL، پروکسی یا ساعت سیستم
+  * [AUTH_INVALID]         : توکن بات نامعتبر یا باطل شده (401)
+  * [RATE_LIMIT]           : محدودیت سرعت ارسال (429) با زمان صبر دقیق
+  * [SERVER_DOWN]          : اختلال موقت سرور سروش‌پلاس (5xx)
+  * [MESSAGE_NOT_MODIFIED] : ویرایش پیام بدون تغییر متن/دکمه (فقط یک خط WARNING تمیز بدون Traceback)
+  * [NOT_FOUND]            : چت، کاربر یا پیام پیدا نشد (400)
+  * [FILE_TOO_LARGE]       : حجم فایل بیشتر از سقف مجاز سروش‌پلاس
+- توابع کمکی برای استفاده در @dp.error(): classify_error(exc) و describe_error(exc).
+- توکن بات در تمام لاگ‌ها خودکار سانسور می‌شود (bot<REDACTED>).
+- بنر استارتاپ ترمینال (طرح double-border، کاملاً سازگار با Python IDLE و CMD):
+    * به‌صورت پیش‌فرض هنگام اجرای dp.start_polling(bot) چاپ می‌شود (در IDLE بدون کد رنگی خام و در CMD/PowerShell/Linux رنگی).
+    * برای خاموش کردن (مثلاً در سرور/Docker): SPlusBot(token, banner=False) یا dp.start_polling(bot, banner=False).
+    * برای چاپ دستی یا پیش‌نمایش: print_banner() و render_banner().
+- برای پروداکشن: setup_logging("INFO", json_format=True) شامل فیلد error_kind در JSON.
+
+[خطاها (همه از SPlusError ارث می‌برند)]
+- SPlusError                : کلاس پایه همه خطاها
+- SPlusConfigError          : خطای تنظیمات یا فرمت نامعتبر توکن
+- SPlusNetworkError         : خطای شبکه، DNS یا تایم‌اوت (شامل .method و .cause)
+- SPlusDecodeError          : پاسخ غیر-JSON یا ساختار غیرمنتظره در وضعیت غیر-5xx
+- SPlusAPIError             : خطای API سروش‌پلاس (شامل .error_code, .description, .retry_after, .method)
+  ├── SPlusBadRequestError  : HTTP 400
+  ├── SPlusUnauthorizedError: HTTP 401 (توکن نامعتبر)
+  ├── SPlusRateLimitError   : HTTP 429 (شامل .retry_after)
+  └── SPlusServerError      : HTTP 5xx (خطاهای سرور/گیت‌وی، چه JSON و چه متنی/HTML)
+================================================================================
