@@ -1,40 +1,36 @@
-splusx
+# splusx
 
+[](https://pypi.org/project/splusx/)
+[](https://pypi.org/project/splusx/)
+[License: MIT](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fmahdiafsarbeki%2Fsplusx%2Fblob%2Fmain%2FLICENSE)
 
+Modern, fast, async, and fully typed Python framework & client for the **official Soroush Plus Bot API** (`https://api.splus.ir`).
 
-License: MIT
+- **PyPI:** [https://pypi.org/project/splusx/](https://pypi.org/project/splusx/)
+- **GitHub:** [https://github.com/mahdiafsarbeki/splusx](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fmahdiafsarbeki%2Fsplusx)
+- **Official Channel:** [https://splus.ir/splusx_lib](https://splus.ir/splusx_lib)
+- **Python Support:** `>= 3.12` (verified on Python 3.12 – 3.14)
 
-Modern, fast, async, and fully typed Python framework & client for the official Soroush Plus Bot API (https://api.splus.ir).
+## Features
 
-PyPI: https://pypi.org/project/splusx/
+- **Full Official API Coverage:** All documented Soroush Plus Bot API types and methods (messages, media, inline & reply keyboards, callbacks, webhooks, bot commands, and experimental endpoints).
+- **Modern Async Runtime:** `Dispatcher`, `Router`, composable `Filter`s (`Command`, `Text`, `Regex`, `HasMedia`, `ChatTypeFilter`, `StateFilter`), `Middleware`, and `FSMContext` with `MemoryStorage` and `SQLiteStorage`.
+- **Production Ready:** Built-in per-chat `RateLimiter`, `MemoryFileCache` (avoids re-uploading identical media), resilient Long Polling with silent idle-drop recovery, and `WebhookServer`.
+- **Clean Developer UX:** Compact aligned English logs (`stdout` for `INFO`/`DEBUG`, `stderr` for `WARN`/`ERROR`), automatic token masking, smart error classification, and an IDLE/CMD-safe startup banner.
 
-GitHub: https://github.com/mahdiafsarbeki/splusx
+## Installation
 
-Official Channel: https://splus.ir/splusx_lib
-
-Python Support: >= 3.12 (verified on Python 3.12 – 3.14)
-
-Features
-
-Full Official API Coverage: All documented Soroush Plus Bot API types and methods (messages, media, inline & reply keyboards, callbacks, webhooks, bot commands, and experimental endpoints).
-
-Modern Async Runtime: Dispatcher, Router, composable Filters (Command, Text, Regex, HasMedia, ChatTypeFilter, StateFilter), Middleware, and FSMContext with MemoryStorage and SQLiteStorage.
-
-Production Ready: Built-in per-chat RateLimiter, MemoryFileCache (avoids re-uploading identical media), resilient Long Polling with silent idle-drop recovery, and WebhookServer.
-
-Clean Developer UX: Compact aligned English logs (stdout for INFO/DEBUG, stderr for WARN/ERROR), automatic token masking, smart error classification, and an IDLE/CMD-safe startup banner.
-
-Installation
-
+```bash
 pip install splusx
+```
 
+## Examples
 
-Examples
+Every example below is complete and ready to run — just replace `BOT_TOKEN` at the top with your token from `@botfather`.
 
-Every example below is complete and ready to run — just replace BOT_TOKEN at the top with your token from @botfather.
+### 1. Quick Start (`/start` & Echo)
 
-1. Quick Start (/start & Echo)
-
+```python
 import asyncio
 from splusx import Command, Dispatcher, Message, SPlusBot
 
@@ -61,10 +57,11 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 2. Inline Keyboards & Callback Queries
 
-2. Inline Keyboards & Callback Queries
-
+```python
 import asyncio
 from splusx import (
     CallbackQuery,
@@ -113,10 +110,11 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 3. Reply Keyboards & Removing Keyboards
 
-3. Reply Keyboards & Removing Keyboards
-
+```python
 import asyncio
 from splusx import (
     Command,
@@ -158,12 +156,13 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 4. Sending & Receiving Media (with File Cache)
 
-4. Sending & Receiving Media (with File Cache)
+`MemoryFileCache` automatically caches `file_id` after the first upload so repeated sends of the same file are instant.
 
-MemoryFileCache automatically caches file_id after the first upload so repeated sends of the same file are instant.
-
+```python
 import asyncio
 from pathlib import Path
 from splusx import Command, Dispatcher, HasMedia, MemoryFileCache, Message, SPlusBot
@@ -194,10 +193,11 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 5. Multi-Step Forms with FSM (`StatesGroup`)
 
-5. Multi-Step Forms with FSM (StatesGroup)
-
+```python
 import asyncio
 from splusx import (
     Command,
@@ -249,10 +249,11 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 6. Modular Routers & Regex Filters
 
-6. Modular Routers & Regex Filters
-
+```python
 import asyncio
 from splusx import Command, Dispatcher, Message, Regex, Router, SPlusBot
 
@@ -282,10 +283,11 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+### 7. Production Options (Rate Limiter, SQLite FSM, Logging & Banner)
 
-7. Production Options (Rate Limiter, SQLite FSM, Logging & Banner)
-
+```python
 import asyncio
 from splusx import (
     Dispatcher,
@@ -314,8 +316,8 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+```
 
+## License
 
-License
-
-MIT License — see LICENSE for details.
+MIT License — see [LICENSE](https://www.google.com/search?q=LICENSE) for details.
